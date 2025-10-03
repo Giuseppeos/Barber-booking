@@ -1,3 +1,6 @@
+env = Environment(loader=FileSystemLoader("templates"))
+app.mount("/static", StaticFiles(directory="static"), name="static")
+
 from datetime import datetime, date, time, timedelta
 from typing import List, Optional
 from fastapi import FastAPI, HTTPException, Depends, Request
@@ -408,3 +411,4 @@ END:VEVENT
 END:VCALENDAR
 """.replace("\n", "\r\n")
     return Response(content=ics, media_type="text/calendar; charset=utf-8")
+
