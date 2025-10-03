@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agenda — {{ barber_name }}</title>
+<style>
+ body{font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI; margin:0; background:#f6f7f9;}
+ .wrap{max-width:720px; margin:auto; padding:16px}
+ .hdr{margin-bottom:8px}
+ .addr{font-size:14px; color:#6b7280}
+ .bar{display:flex; gap:8px; flex-wrap:wrap; margin:8px 0 12px}
+ .bar input,.bar select{padding:10px; border:1px solid #ddd; border-radius:10px}
+ .btn{padding:8px 10px; border-radius:10px; border:1px solid #ddd; background:#fff; font-weight:600}
+ .btn.primary{background:#111827;color:#fff;border-color:#111827}
+ .card{background:#fff;border-radius:12px;padding:14px;box-shadow:0 2px 10px rgba(0,0,0,.06);margin:12px 0;display:flex;gap:12px;align-items:center}
+ .time{min-width:72px;font-weight:700}
+ .status{font-size:12px;color:#6b7280}
+ .totals{margin-top:10px;padding:12px;background:#111827;color:#fff;border-radius:12px;display:flex;justify-content:space-between}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hdr">
+    <h2 style="margin:0;">Agenda — {{ barber_name }}</h2>
+    <div class="addr" id="addr"></div>
+  </div>
+
+  <div class="bar">
+    <input type="date" id="day">
+    <button class="btn" id="refresh">Aggiorna</button>
+    <select id="blockDur">
+      <option value="15">Blocca 15′</option>
+      <option value="30">Blocca 30′</option>
+      <option value="45">Blocca 45′</option>
+    </select>
+    <button class="btn" id="blockNow">Blocca ora</button>
+  </div>
+
+  <div id="list"></div>
+  <div class="totals" id="tot" style="display:none"></div>
+</div>
+
+<script>
+const slug="{{ slug }}"; const $day=document.getElementById('day');
+$day.value=new Date().toISOString().slice(0,10);
+
+async function load(){
+  const r=await fetch(`/barber/${slug}/today?day=${$day.value}`); const j=await r.json();
+  // indirizzo
+  const a=j.address||{}; const parts=[]; if(a.street)parts.push(a.street); if(a.city)parts.push(a.city); if(a.location)parts.push(`(${a.location})`);
+  document.getElementById('addr').textContent=parts.join(', ');
+  // lista
+  const box=document.getElementById('list'); box.innerHTML="";
+  if(!j.appointments.length){box.textContent="Nessun appuntamento."; }
+  j.appointments.forEach(ap=>{
+    const c=document.createElement('div'); c.className='card';
+    c.innerHTML=`<div class="time">${ap.start}</div><div style="flex:1"><div><b>${ap.customer_name||'-'}</b> — ${ap.service_name||''}</div><div class="status">${ap.status} • ${ap.customer_phone||''} ${ap.price!=null?'• €'+ap.price:''}</div></div><div><button class="btn" data-act="cancel" data-id="${ap.id}">Annulla</button><button class="btn primary" data-act="complete" data-id="${ap.id}">Completa</button></div>`;
+    box.appendChild(c);
+  });
+  document.querySelectorAll('[data-act="cancel"]').forEach(b=>b.onclick=async()=>{await fetch(`/barber/${slug}/cancel/${b.dataset.id}`,{method:"POST"});load();});
+  document.querySelectorAll('[data-act="complete"]').forEach(b=>b.onclick=async()=>{await fetch(`/barber/${slug}/complete/${b.dataset.id}`,{method:"POST"});load();});
+  // totali
+  const t=j.totals||{}; const totBox=document.getElementById('tot'); totBox.style.display='flex'; totBox.textContent=`Totale prenotato: €${(t.booked||0).toFixed(2)} • Incassato: €${(t.completed||0).toFixed(2)}`;
+}
+document.getElementById('refresh').onclick=load;
+document.getElementById('blockNow').onclick=async()=>{
+  const now=new Date(); const start=now.toTimeString().slice(0,5); const dur=Number(document.getElementById('blockDur').value);
+  await fetch(`/barber/${slug}/block`,{method:"POST",headers:{'Content-Type':'application/json'},body:JSON.stringify({day:$day.value,start_time:start,duration_min:dur})});
+  load();
+};
+load();
+</script>
+</body>
+</html>
